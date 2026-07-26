@@ -1,0 +1,38 @@
+# LLM From Scratch — Tutorial Roadmap
+
+Goal: build a decoder-only LLM from scratch, then implement inference-serving
+internals — KV cache strategies, paged attention, and custom CUDA kernels —
+on top of it.
+
+Hardware: NVIDIA GeForce RTX 2050, 4GB VRAM (laptop GPU, driver 546.18 / CUDA 12.3).
+
+**Scope note:** a 1B-parameter model is not trainable on 4GB VRAM — mixed
+precision + 8-bit Adam still needs roughly 10-16GB for weights + gradients +
+optimizer state alone, before activations. We're training a much smaller model
+(10M-125M params, GPT-2-small / nanoGPT scale) with a modern architecture
+(RoPE, RMSNorm, SwiGLU, GQA) instead. Paged attention, KV cache strategies,
+and CUDA kernels are inference-time techniques — they're independent of model
+size, so everything built at small scale transfers unchanged to a bigger model
+later.
+
+| # | Tutorial | Outcome | Status |
+|---|---|---|---|
+| 1 | [Setup](readme_tutorial_1.md) | Python env, PyTorch+CUDA verified on the RTX 2050 | ✅ Done |
+| 2 | Tokenizer & data pipeline | BPE tokenizer, small corpus tokenized to disk | ⬜ Not started |
+| 3 | Model architecture from scratch | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written | ⬜ Not started |
+| 4 | Training loop | Mixed precision, grad accumulation, checkpointing — first trained model | ⬜ Not started |
+| 5 | Baseline inference | Naive greedy/sampling generation, no cache — reference latency | ⬜ Not started |
+| 6 | Naive KV cache | Append-only cache, measure speedup vs. #5 | ⬜ Not started |
+| 7 | Batching & continuous batching | Serve multiple sequences, understand padding/scheduling overhead | ⬜ Not started |
+| 8 | Paged attention (Python reference) | Block-based KV cache memory manager, vLLM-style, pure PyTorch | ⬜ Not started |
+| 9 | Triton primer | Gentler ramp to custom kernels before raw CUDA (likely via WSL2 — see below) | ⬜ Not started |
+| 10 | Custom CUDA kernel | Hand-written CUDA/C++ PyTorch extension for attention | ⬜ Not started |
+| 11 | Advanced KV cache strategies | MQA/GQA, quantized (int8/fp8) KV cache, sliding-window, prefix caching | ⬜ Not started |
+| 12 | Mini inference server | Wire it together: paged attention + custom kernels + continuous batching | ⬜ Not started |
+
+## Notes carried forward between tutorials
+
+- Official `triton` PyPI package has no Windows wheels (Linux-only). Tutorial 9
+  (and likely 10) will probably move to WSL2 for CUDA/Triton kernel work.
+- Environment: Python venv managed via the Windows `py` launcher (`py -3.12`),
+  not the system default Python (3.14, unsupported by PyTorch at time of writing).
