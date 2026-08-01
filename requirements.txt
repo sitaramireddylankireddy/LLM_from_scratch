@@ -1,0 +1,11 @@
+# PyTorch cu121 build (matches driver 546.18 / CUDA 12.3, see readme_tutorial_1.md)
+--extra-index-url https://download.pytorch.org/whl/cu121
+
+torch==2.5.1+cu121
+numpy==2.5.1
+tqdm==4.69.1
+ninja==1.13.0
+
+# Tutorial 2: tokenizer training + dataset loading
+datasets==5.0.0
+tokenizers==0.23.1

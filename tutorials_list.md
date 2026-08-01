@@ -18,7 +18,7 @@ later.
 | # | Tutorial | Outcome | Status |
 |---|---|---|---|
 | 1 | [Setup](readme_tutorial_1.md) | Python env, PyTorch+CUDA verified on the RTX 2050 | ✅ Done |
-| 2 | Tokenizer & data pipeline | BPE tokenizer, small corpus tokenized to disk | ⬜ Not started |
+| 2 | [Tokenizer & data pipeline](readme_tutorial_2.md) | Custom BPE tokenizer (TinyStories, 8192 vocab), corpus tokenized to `.bin` | 🔧 In progress |
 | 3 | Model architecture from scratch | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written | ⬜ Not started |
 | 4 | Training loop | Mixed precision, grad accumulation, checkpointing — first trained model | ⬜ Not started |
 | 5 | Baseline inference | Naive greedy/sampling generation, no cache — reference latency | ⬜ Not started |
