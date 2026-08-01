@@ -1,0 +1,9 @@
+flowchart TD
+    X["x: [B, T, 512]"] --> GATE["gate_proj: Linear(512 -> 1408)"]
+    X --> UP["up_proj: Linear(512 -> 1408)"]
+    GATE --> SILU["SiLU activation"]
+    SILU --> MUL(("elementwise x"))
+    UP --> MUL
+    MUL --> DOWN["down_proj: Linear(1408 -> 512)"]
+    DOWN --> DROP["dropout"]
+    DROP --> OUT["MLP output: [B, T, 512]"]

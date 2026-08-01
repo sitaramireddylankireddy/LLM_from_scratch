@@ -1,0 +1,25 @@
+flowchart TD
+    X["x: [B, T, 512]"] --> QP["q_proj: Linear(512 -> 8*64)"]
+    X --> KP["k_proj: Linear(512 -> 2*64)"]
+    X --> VP["v_proj: Linear(512 -> 2*64)"]
+
+    QP --> QH["reshape: [B, 8 heads, T, 64]"]
+    KP --> KH["reshape: [B, 2 kv_heads, T, 64]"]
+    VP --> VH["reshape: [B, 2 kv_heads, T, 64]"]
+
+    QH --> RQ["apply_rope(q)"]
+    KH --> RK["apply_rope(k)"]
+
+    RK --> REPK["repeat_interleave x4<br/>(GQA: 2 kv_heads -> 8 heads)"]
+    VH --> REPV["repeat_interleave x4<br/>(GQA: 2 kv_heads -> 8 heads)"]
+
+    RQ --> QK["Q @ K^T * (1/sqrt(64))"]
+    REPK --> QK
+    QK --> MASK["+ causal mask<br/>(upper triangular = -inf)"]
+    MASK --> SM["softmax(dim=-1)"]
+    SM --> DROP["dropout"]
+    DROP --> AV["attn_weights @ V"]
+    REPV --> AV
+    AV --> RESH["reshape: [B, T, 512]"]
+    RESH --> OP["o_proj: Linear(512 -> 512)"]
+    OP --> OUT["attention output"]

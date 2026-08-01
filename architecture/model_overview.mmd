@@ -1,0 +1,26 @@
+flowchart TD
+    IN["token ids: [batch, seq_len]"] --> EMB["tok_emb: Embedding(vocab_size=8192, hidden_dim=512)"]
+    EMB --> X0["x: [batch, seq_len, 512]"]
+
+    X0 --> BLOCK1["TransformerBlock 1"]
+    BLOCK1 --> BLOCK2["TransformerBlock 2"]
+    BLOCK2 --> DOTS["... x6 total (n_layers)"]
+    DOTS --> BLOCK6["TransformerBlock 6"]
+
+    BLOCK6 --> FN["final_norm: RMSNorm"]
+    FN --> HEAD["lm_head: Linear(512 -> 8192)<br/>weight TIED to tok_emb.weight"]
+    HEAD --> LOGITS["logits: [batch, seq_len, vocab_size]"]
+    LOGITS --> CE["cross_entropy(logits, targets)<br/>(only if targets given)"]
+
+    subgraph TB["TransformerBlock (repeated x6)"]
+        direction TB
+        BIN["input x"] --> AN["attn_norm: RMSNorm"]
+        AN --> ATT["CausalSelfAttention (GQA + RoPE)"]
+        BIN --> ADD1(("+"))
+        ATT --> ADD1
+        ADD1 --> MN["mlp_norm: RMSNorm"]
+        MN --> MLPB["SwiGLU MLP"]
+        ADD1 --> ADD2(("+"))
+        MLPB --> ADD2
+        ADD2 --> BOUT["output x"]
+    end
