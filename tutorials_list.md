@@ -18,9 +18,9 @@ later.
 | # | Tutorial | Outcome | Status |
 |---|---|---|---|
 | 1 | [Setup](readme_tutorial_1.md) | Python env, PyTorch+CUDA verified on the RTX 2050 | ✅ Done |
-| 2 | [Tokenizer & data pipeline](readme_tutorial_2.md) | Custom BPE tokenizer (TinyStories, 8192 vocab), corpus tokenized to `.bin` | 🔧 In progress |
-| 3 | [Model architecture from scratch](readme_tutorial_3.md) | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written (~21M params) | 🔧 In progress |
-| 4 | Training loop | Mixed precision, grad accumulation, checkpointing — first trained model | ⬜ Not started |
+| 2 | [Tokenizer & data pipeline](readme_tutorial_2.md) | Custom BPE tokenizer (TinyStories, 8192 vocab), corpus tokenized to `.bin` | ✅ Done |
+| 3 | [Model architecture from scratch](readme_tutorial_3.md) | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written (~21M params) | ✅ Done |
+| 4 | [Training loop](readme_tutorial_4.md) | Mixed precision (bf16), grad accumulation, TensorBoard logging, checkpointing — trained 1 epoch, val loss 1.55 | ✅ Done |
 | 5 | Baseline inference | Naive greedy/sampling generation, no cache — reference latency | ⬜ Not started |
 | 6 | Naive KV cache | Append-only cache, measure speedup vs. #5 | ⬜ Not started |
 | 7 | Batching & continuous batching | Serve multiple sequences, understand padding/scheduling overhead | ⬜ Not started |

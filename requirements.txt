@@ -9,3 +9,6 @@ ninja==1.13.0
 # Tutorial 2: tokenizer training + dataset loading
 datasets==5.0.0
 tokenizers==0.23.1
+
+# Tutorial 4: training loop logging
+tensorboard
