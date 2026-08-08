@@ -21,7 +21,7 @@ later.
 | 2 | [Tokenizer & data pipeline](readme_tutorial_2.md) | Custom BPE tokenizer (TinyStories, 8192 vocab), corpus tokenized to `.bin` | ✅ Done |
 | 3 | [Model architecture from scratch](readme_tutorial_3.md) | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written (~21M params) | ✅ Done |
 | 4 | [Training loop](readme_tutorial_4.md) | Mixed precision (bf16), grad accumulation, TensorBoard logging, checkpointing — trained 1 epoch, val loss 1.55 | ✅ Done |
-| 5 | Baseline inference | Naive greedy/sampling generation, no cache — reference latency | ⬜ Not started |
+| 5 | [Baseline inference](readme_tutorial_5.md) | Naive greedy/sampling generation, no cache — 0.878s/100 tokens (113.8 tok/s) reference | ✅ Done |
 | 6 | Naive KV cache | Append-only cache, measure speedup vs. #5 | ⬜ Not started |
 | 7 | Batching & continuous batching | Serve multiple sequences, understand padding/scheduling overhead | ⬜ Not started |
 | 8 | Paged attention (Python reference) | Block-based KV cache memory manager, vLLM-style, pure PyTorch | ⬜ Not started |
