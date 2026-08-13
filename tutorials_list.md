@@ -22,8 +22,8 @@ later.
 | 3 | [Model architecture from scratch](readme_tutorial_3.md) | Decoder-only transformer: RMSNorm, RoPE, GQA, SwiGLU — hand-written (~21M params) | ✅ Done |
 | 4 | [Training loop](readme_tutorial_4.md) | Mixed precision (bf16), grad accumulation, TensorBoard logging, checkpointing — trained 1 epoch, val loss 1.55 | ✅ Done |
 | 5 | [Baseline inference](readme_tutorial_5.md) | Naive greedy/sampling generation, no cache — 0.878s/100 tokens (113.8 tok/s) reference | ✅ Done |
-| 6 | Naive KV cache | Append-only cache, measure speedup vs. #5 | ⬜ Not started |
-| 7 | Batching & continuous batching | Serve multiple sequences, understand padding/scheduling overhead | ⬜ Not started |
+| 6 | [Naive KV cache](readme_tutorial_6.md) | Append-only cache — correctness confirmed (greedy match), but `torch.cat`-per-step makes it slower than baseline at this scale (see readme) | ✅ Done |
+| 7 | [Static batching](readme_tutorial_7.md) | Left-padded batched generation — 7.9x throughput vs. sequential, padding/finish-waste measured; continuous batching deferred to #8 | ✅ Done |
 | 8 | Paged attention (Python reference) | Block-based KV cache memory manager, vLLM-style, pure PyTorch | ⬜ Not started |
 | 9 | Triton primer | Gentler ramp to custom kernels before raw CUDA (likely via WSL2 — see below) | ⬜ Not started |
 | 10 | Custom CUDA kernel | Hand-written CUDA/C++ PyTorch extension for attention | ⬜ Not started |
