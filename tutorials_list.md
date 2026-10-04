@@ -24,7 +24,7 @@ later.
 | 5 | [Baseline inference](readme_tutorial_5.md) | Naive greedy/sampling generation, no cache — 0.878s/100 tokens (113.8 tok/s) reference | ✅ Done |
 | 6 | [Naive KV cache](readme_tutorial_6.md) | Append-only cache — correctness confirmed (greedy match), but `torch.cat`-per-step makes it slower than baseline at this scale (see readme) | ✅ Done |
 | 7 | [Static batching](readme_tutorial_7.md) | Left-padded batched generation — 7.9x throughput vs. sequential, padding/finish-waste measured; continuous batching deferred to #8 | ✅ Done |
-| 8 | Paged attention (Python reference) | Block-based KV cache memory manager, vLLM-style, pure PyTorch | ⬜ Not started |
+| 8 | [Paged attention (Python reference)](readme_tutorial_8.md) | Block-based KV cache — bit-exact correctness, 16.7% memory waste vs #7's 36.3%; found+fixed a hot-loop overhead bug along the way | ✅ Done |
 | 9 | Triton primer | Gentler ramp to custom kernels before raw CUDA (likely via WSL2 — see below) | ⬜ Not started |
 | 10 | Custom CUDA kernel | Hand-written CUDA/C++ PyTorch extension for attention | ⬜ Not started |
 | 11 | Advanced KV cache strategies | MQA/GQA, quantized (int8/fp8) KV cache, sliding-window, prefix caching | ⬜ Not started |

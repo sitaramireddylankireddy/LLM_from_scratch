@@ -60,6 +60,17 @@ def precompute_rope(head_dim, max_seq_len, theta=10000.0, device=None):
     return emb.cos(), emb.sin()
 
 
+def _causal_bias(q_len, k_len, past_len, neg_inf_value, device, dtype):
+    """Shared by CausalSelfAttention.forward and .forward_paged: additive
+    causal mask where query i (absolute position past_len + i) may attend
+    to key j iff j <= past_len + i.
+    """
+    q_pos = torch.arange(past_len, past_len + q_len, device=device).unsqueeze(1)  # [q_len, 1]
+    k_pos = torch.arange(0, k_len, device=device).unsqueeze(0)  # [1, k_len]
+    neg_inf = torch.full((), neg_inf_value, device=device, dtype=dtype)
+    return torch.where(k_pos <= q_pos, torch.zeros((), device=device, dtype=dtype), neg_inf)
+
+
 def rotate_half(x):
     x1, x2 = x.chunk(2, dim=-1)
     return torch.cat((-x2, x1), dim=-1)
@@ -145,22 +156,18 @@ class CausalSelfAttention(nn.Module):
 
         att = (q @ k_rep.transpose(-2, -1)) * (self.head_dim ** -0.5)  # [B, n_heads, T, T_total]
 
-        # Causal mask expressed in absolute positions: query i (at absolute
-        # position past_len + i) may attend to key j iff j <= past_len + i.
-        # With no cache (past_len=0, T_total=T) this is exactly the plain
-        # upper-triangular mask tutorial 3 used — same values, same result.
+        # Causal mask expressed in absolute positions. With no cache
+        # (past_len=0, T_total=T) this is exactly the plain upper-triangular
+        # mask tutorial 3 used — same values, same result.
         T_total = k_rep.shape[2]
         past_len = T_total - T
-        q_pos = torch.arange(past_len, past_len + T, device=x.device).unsqueeze(1)  # [T, 1]
-        k_pos = torch.arange(0, T_total, device=x.device).unsqueeze(0)  # [1, T_total]
-        neg_inf = torch.full((), self.mask_neg_inf, device=x.device, dtype=att.dtype)
-        causal_mask = torch.where(k_pos <= q_pos, torch.zeros((), device=x.device, dtype=att.dtype), neg_inf)
-        att = att + causal_mask  # broadcasts [T, T_total] over [B, n_heads, T, T_total]
+        att = att + _causal_bias(T, T_total, past_len, self.mask_neg_inf, x.device, att.dtype)
 
         if attention_mask is not None:
             # Blocks every query (including padding queries themselves — see
             # ModelConfig.mask_neg_inf docstring for why that's handled safely)
             # from attending to padded key positions.
+            neg_inf = torch.full((), self.mask_neg_inf, device=x.device, dtype=att.dtype)
             pad_bias = torch.where(attention_mask.bool(), torch.zeros((), device=x.device, dtype=att.dtype), neg_inf)
             att = att + pad_bias.view(B, 1, 1, T_total)
 
@@ -170,6 +177,43 @@ class CausalSelfAttention(nn.Module):
         out = att @ v_rep  # [B, n_heads, T, head_dim]
         out = out.transpose(1, 2).contiguous().view(B, T, C)
         return self.o_proj(out), present_kv
+
+    def forward_paged(self, x, cos, sin, cache, seq_id, layer_idx, total_len):
+        """Paged-cache variant (tutorial 8) for ONE sequence at a time.
+
+        Unlike `forward`, there's no `past_kv` tuple to cat onto — new K/V
+        get written directly into `cache`'s pre-allocated pool (O(1), no
+        reallocation), and this sequence's full K/V get reassembled from
+        its blocks via `cache.gather` for the attention matmul. See
+        paged_cache.py for why this avoids tutorial 6's O(n^2) cat cost.
+        """
+        B, T, C = x.shape
+        assert B == 1, "forward_paged handles one sequence at a time — see generate_paged.py for batching"
+
+        q = self.q_proj(x).view(B, T, self.n_heads, self.head_dim).transpose(1, 2)
+        k = self.k_proj(x).view(B, T, self.n_kv_heads, self.head_dim).transpose(1, 2)
+        v = self.v_proj(x).view(B, T, self.n_kv_heads, self.head_dim).transpose(1, 2)
+        q, k = apply_rope(q, k, cos, sin)
+
+        # Write this step's new K/V into the pool, then read back this
+        # sequence's FULL (past + new) K/V as one contiguous tensor.
+        cache.append(seq_id, layer_idx, k[0].transpose(0, 1), v[0].transpose(0, 1))
+        k_full, v_full = cache.gather(seq_id, layer_idx, total_len)  # each [total_len, n_kv_heads, head_dim]
+        k_full = k_full.unsqueeze(0).transpose(1, 2)  # [1, n_kv_heads, total_len, head_dim]
+        v_full = v_full.unsqueeze(0).transpose(1, 2)
+
+        k_rep = k_full.repeat_interleave(self.n_rep, dim=1)
+        v_rep = v_full.repeat_interleave(self.n_rep, dim=1)
+
+        att = (q @ k_rep.transpose(-2, -1)) * (self.head_dim ** -0.5)  # [1, n_heads, T, total_len]
+        past_len = total_len - T
+        att = att + _causal_bias(T, total_len, past_len, self.mask_neg_inf, x.device, att.dtype)
+        att = F.softmax(att, dim=-1)
+        att = F.dropout(att, p=self.dropout, training=self.training)
+
+        out = att @ v_rep  # [1, n_heads, T, head_dim]
+        out = out.transpose(1, 2).contiguous().view(B, T, C)
+        return self.o_proj(out)
 
 
 class SwiGLU(nn.Module):
@@ -203,6 +247,12 @@ class TransformerBlock(nn.Module):
         x = x + attn_out
         x = x + self.mlp(self.mlp_norm(x))
         return x, present_kv
+
+    def forward_paged(self, x, cos, sin, cache, seq_id, layer_idx, total_len):
+        attn_out = self.attn.forward_paged(self.attn_norm(x), cos, sin, cache, seq_id, layer_idx, total_len)
+        x = x + attn_out
+        x = x + self.mlp(self.mlp_norm(x))
+        return x
 
 
 class TinyLLM(nn.Module):
@@ -284,6 +334,42 @@ class TinyLLM(nn.Module):
         if use_cache:
             return logits, loss, new_kv_list
         return logits, loss
+
+    def forward_paged(self, idx, cache, seq_id):
+        """Paged-cache generation path (tutorial 8), one sequence at a time.
+
+        `idx`: [1, T_new] — the whole prompt for a prefill call (first call
+        for a new sequence, after `cache.allocate_sequence(seq_id)`), or a
+        single token [1, 1] for a decode call. Same method either way; the
+        only difference is how many new tokens are passed in versus how
+        many are already in the cache.
+
+        Returns logits only (no loss/use_cache plumbing — this path is for
+        generation, not training).
+        """
+        B, T = idx.shape
+        assert B == 1, "forward_paged handles one sequence at a time — see generate_paged.py for batching"
+
+        old_len = cache.seq_lens[seq_id]
+        total_len = old_len + T
+        assert total_len <= self.config.max_seq_len, (
+            f"sequence length {total_len} exceeds max_seq_len {self.config.max_seq_len}"
+        )
+
+        position_ids = torch.arange(old_len, total_len, device=idx.device).unsqueeze(0)  # [1, T]
+        cos = self.rope_cos[position_ids].to(idx.device)
+        sin = self.rope_sin[position_ids].to(idx.device)
+
+        x = self.tok_emb(idx)
+
+        cache.begin_step(seq_id, T)
+        for layer_idx, block in enumerate(self.blocks):
+            x = block.forward_paged(x, cos, sin, cache, seq_id, layer_idx, total_len)
+        cache.commit_step(seq_id, T)
+
+        x = self.final_norm(x)
+        logits = self.lm_head(x)
+        return logits
 
     def num_params(self, exclude_embedding=False):
         n = sum(p.numel() for p in self.parameters())
